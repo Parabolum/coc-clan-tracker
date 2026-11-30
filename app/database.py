@@ -59,6 +59,22 @@ def initialize():
                 captured_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 PRIMARY KEY(season, player_tag)
             );
+            CREATE TABLE IF NOT EXISTS player_snapshots (
+                player_tag TEXT NOT NULL,
+                captured_date TEXT NOT NULL,
+                metrics TEXT NOT NULL,
+                captured_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                PRIMARY KEY(player_tag, captured_date)
+            );
+            CREATE TABLE IF NOT EXISTS clan_snapshots (
+                captured_date TEXT PRIMARY KEY,
+                metrics TEXT NOT NULL,
+                captured_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            );
+            CREATE INDEX IF NOT EXISTS idx_point_entries_created_at ON point_entries(created_at);
+            CREATE INDEX IF NOT EXISTS idx_point_entries_player_tag ON point_entries(player_tag);
+            CREATE INDEX IF NOT EXISTS idx_events_category ON events(category);
+            CREATE INDEX IF NOT EXISTS idx_player_snapshots_date ON player_snapshots(player_tag, captured_date);
         """)
         columns = {row["name"] for row in db.execute("PRAGMA table_info(members)")}
         for name, sql_type in (
@@ -151,6 +167,40 @@ def update_member_activity_snapshot(tag, snapshot_json, last_active_iso=None):
         else:
             db.execute("""UPDATE members SET activity_snapshot=?
                 WHERE player_tag=?""", (snapshot_json, tag))
+
+
+def save_player_snapshot(tag, captured_date, metrics_dict):
+    """Store a daily player snapshot only when metrics changed compared to the latest stored snapshot."""
+    import json
+    payload = json.dumps(metrics_dict, sort_keys=True, separators=(",", ":"))
+    with connect() as db:
+        latest = db.execute("""SELECT captured_date, metrics FROM player_snapshots
+            WHERE player_tag=? ORDER BY captured_date DESC LIMIT 1""", (tag,)).fetchone()
+        if latest and latest["metrics"] == payload:
+            return False
+        db.execute("""INSERT INTO player_snapshots(player_tag, captured_date, metrics, captured_at)
+            VALUES(?,?,?,CURRENT_TIMESTAMP)
+            ON CONFLICT(player_tag, captured_date) DO UPDATE SET
+                metrics=excluded.metrics,
+                captured_at=CURRENT_TIMESTAMP""", (tag, captured_date, payload))
+        return True
+
+
+def save_clan_snapshot(captured_date, metrics_dict):
+    """Store a daily clan snapshot only when metrics changed compared to the latest stored snapshot."""
+    import json
+    payload = json.dumps(metrics_dict, sort_keys=True, separators=(",", ":"))
+    with connect() as db:
+        latest = db.execute("""SELECT captured_date, metrics FROM clan_snapshots
+            ORDER BY captured_date DESC LIMIT 1""").fetchone()
+        if latest and latest["metrics"] == payload:
+            return False
+        db.execute("""INSERT INTO clan_snapshots(captured_date, metrics, captured_at)
+            VALUES(?,?,CURRENT_TIMESTAMP)
+            ON CONFLICT(captured_date) DO UPDATE SET
+                metrics=excluded.metrics,
+                captured_at=CURRENT_TIMESTAMP""", (captured_date, payload))
+        return True
 
 
 def set_current_clan_members(tags):

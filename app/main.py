@@ -17,7 +17,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from typing import Literal
 
-from . import coc_api, database, sync
+from . import coc_api, database, stats, sync
 
 
 @asynccontextmanager
@@ -179,6 +179,26 @@ def admin_members(_admin: str = Depends(require_admin)):
     with database.connect() as db:
         rows = db.execute("SELECT player_tag,name,role,town_hall_level,weekly_activity,absence_start,absence_end,admin_comment,is_current_clan,last_active_at FROM members ORDER BY is_current_clan DESC,name COLLATE NOCASE").fetchall()
     return {"members": [dict(row) for row in rows]}
+
+
+@app.get("/api/admin/stats")
+def admin_stats(
+    period: Literal[
+        "this_week",
+        "last_7_days",
+        "this_month",
+        "last_30_days",
+        "ytd",
+        "last_365_days",
+        "all_time",
+        "custom",
+    ] = "all_time",
+    player_tag: str | None = None,
+    start_date: date | None = None,
+    end_date: date | None = None,
+    _admin: str = Depends(require_admin),
+):
+    return stats.build_stats(period=period, player_tag=player_tag, start_date=start_date, end_date=end_date)
 
 
 @app.get("/api/admin/history")

@@ -3,6 +3,7 @@ if (window.location.protocol === 'file:') {
 } else {
 let authorization = '';
 let adminMembers = [];
+let latestStatsData = null;
 
 const $ = (id) => document.getElementById(id);
 const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character) => ({
@@ -56,6 +57,18 @@ async function loadMembers() {
   $('member-management-select').innerHTML = options || '<option value="">Keine Mitglieder vorhanden</option>';
   if (currentMembers.some((member) => member.player_tag === selectedManagementTag)) {
     $('member-management-select').value = selectedManagementTag;
+  }
+  const statsPlayerSelect = $('stats-player');
+  if (statsPlayerSelect) {
+    const prevStatsTag = statsPlayerSelect.value || '__CLAN__';
+    const allStatsOptions = adminMembers.map((member) => {
+      const suffix = Number(member.is_current_clan) === 1 ? '' : ' (ehem.)';
+      return `<option value="${escapeHtml(member.player_tag)}">${escapeHtml(member.name)}${suffix} · ${escapeHtml(member.player_tag)}</option>`;
+    }).join('');
+    statsPlayerSelect.innerHTML = `<option value="__CLAN__">Gesamter Clan</option>${allStatsOptions}`;
+    if (prevStatsTag === '__CLAN__' || adminMembers.some((m) => m.player_tag === prevStatsTag)) {
+      statsPlayerSelect.value = prevStatsTag;
+    }
   }
   fillMemberStatus();
   renderMemberStatusList();
@@ -161,10 +174,164 @@ async function loadPointsHistory() {
   }).join('') || '<p class="empty-state">Noch keine Buchungen.</p>';
 }
 
+function formatInt(value) {
+  return Number(value || 0).toLocaleString('de-DE');
+}
+
+function formatPoints(value) {
+  const num = Number(value || 0);
+  return `${num > 0 ? '+' : ''}${num}`;
+}
+
+function statCard(overline, value, metaHtml, accent = false) {
+  return `<article class="stat-card"><p class="overline">${escapeHtml(overline)}</p><div class="stat-value ${accent ? 'accent' : ''}">${escapeHtml(value)}</div><div class="stat-meta">${metaHtml}</div></article>`;
+}
+
+function renderStatsTable() {
+  const tbody = $('stats-table-body');
+  if (!tbody || !latestStatsData) return;
+  const sortKey = $('stats-sort').value || 'total_stars';
+  const rows = [...(latestStatsData.players || [])].sort((a, b) => {
+    const diff = Number(b[sortKey] || 0) - Number(a[sortKey] || 0);
+    if (diff !== 0) return diff;
+    return String(a.name || '').localeCompare(String(b.name || ''), 'de');
+  });
+
+  if (!rows.length) {
+    tbody.innerHTML = '<tr><td colspan="9" class="muted">Keine Daten im gewählten Zeitraum.</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = rows.map((p) => {
+    const pts = Number(p.points_total || 0);
+    const ptsClass = pts > 0 ? 'points-pos' : (pts < 0 ? 'points-neg' : '');
+    const donatedDisplay = p.donations_career > 0
+      ? formatInt(p.donations_career)
+      : (p.donated_min > 0 ? `≥ ${formatInt(p.donated_min)}` : '0');
+    return `<tr data-player-tag="${escapeHtml(p.player_tag)}" title="Klicken für Einzelstatistik">
+      <td><b>${escapeHtml(p.name)}</b><span class="stats-player-tag">${escapeHtml(p.player_tag)}${Number(p.is_current_clan) === 1 ? '' : ' · ehem.'}</span></td>
+      <td><b>${formatInt(p.war_stars)} ★</b> <span class="muted">(${formatInt(p.war_attacks)}/${formatInt(p.war_possible_attacks)})</span></td>
+      <td><b>${formatInt(p.cwl_stars)} ★</b> <span class="muted">(${formatInt(p.cwl_attacks)}/${formatInt(p.cwl_possible_attacks)})</span></td>
+      <td>${formatInt(p.raid_loot)}</td>
+      <td>${formatInt(p.raid_attacks)}/${formatInt(p.raid_possible_attacks)}</td>
+      <td>${formatInt(p.clan_games_score)}</td>
+      <td>${p.progress?.has_snapshots ? `+${formatInt(p.total_upgrades)}` : '—'}</td>
+      <td>${donatedDisplay}</td>
+      <td class="${ptsClass}">${formatPoints(pts)}</td>
+    </tr>`;
+  }).join('');
+}
+
+function renderStats(data) {
+  latestStatsData = data;
+  const kpiGrid = $('stats-kpi-grid');
+  const catList = $('stats-categories-list');
+  const subtitle = $('stats-subtitle');
+  const player = data.selected_player;
+  const clan = data.clan;
+
+  if (player) {
+    subtitle.textContent = `${player.name} (${player.player_tag}) · Zeitraum: ${data.period_label}`;
+    const totalStars = Number(player.war_stars || 0) + Number(player.cwl_stars || 0);
+    const totalThree = Number(player.war_three_stars || 0) + Number(player.cwl_three_stars || 0);
+    const prog = player.progress || {};
+    const upgradeValue = prog.has_snapshots ? `+${formatInt(prog.total_upgrades)}` : 'Ab nächstem Sync';
+    const upgradeMeta = prog.has_snapshots
+      ? `Helden: <b>+${formatInt(prog.hero_upgrades)}</b> · Truppen: <b>+${formatInt(prog.troop_upgrades)}</b> · Zauber/Ausr.: <b>+${formatInt(prog.spell_upgrades + prog.equipment_upgrades)}</b><br>RH: <b>+${formatInt(prog.th_upgrades)}</b> (RH ${prog.current_th || '?'}) · EXP: <b>+${formatInt(prog.exp_gained)}</b> · Pokale: <b>${formatPoints(prog.trophies_delta)}</b>`
+      : 'Snapshot-Historie startet automatisch beim nächsten Sync.';
+    const farmValue = prog.has_snapshots ? formatInt(prog.capital_contrib) : '—';
+    const farmMeta = prog.has_snapshots
+      ? `Clanstadt-Beiträge · Gold: <b>${formatInt(prog.gold_grabbed)}</b><br>Elixier: <b>${formatInt(prog.elixir_grabbed)}</b> · Dunkel: <b>${formatInt(prog.dark_elixir_grabbed)}</b>`
+      : 'Wird ab dem ersten Snapshot berechnet.';
+    const donationValue = prog.donations_career > 0
+      ? formatInt(prog.donations_career)
+      : (player.donated_min > 0 ? `≥ ${formatInt(player.donated_min)}` : '0');
+    kpiGrid.innerHTML = [
+      statCard('CLANKRIEG (CK)', `${formatInt(player.war_stars)} ★`, `Teilnahmen: <b>${formatInt(player.war_participations)}</b> · Angriffe: <b>${formatInt(player.war_attacks)}/${formatInt(player.war_possible_attacks)}</b><br>3★-Angriffe: <b>${formatInt(player.war_three_stars)}</b> · Ø Zerstörung: <b>${player.war_avg_destruction}%</b>`, true),
+      statCard('CWL', `${formatInt(player.cwl_stars)} ★`, `Runden: <b>${formatInt(player.cwl_rounds)}</b> · Angriffe: <b>${formatInt(player.cwl_attacks)}/${formatInt(player.cwl_possible_attacks)}</b><br>3★-Angriffe: <b>${formatInt(player.cwl_three_stars)}</b> · Ø Zerstörung: <b>${player.cwl_avg_destruction}%</b>`),
+      statCard('ÜBERFALL-WOCHENENDE', formatInt(player.raid_loot), `Teilnahmen: <b>${formatInt(player.raid_weekends)}</b><br>Angriffe: <b>${formatInt(player.raid_attacks)}/${formatInt(player.raid_possible_attacks)}</b>`),
+      statCard('CLANSPIELE', formatInt(player.clan_games_score), `Erfasste Teilnahmen: <b>${formatInt(player.clan_games_participations)}</b><br>Gesamt-Sterne (CK+CWL): <b>${formatInt(totalStars)} ★</b> (${formatInt(totalThree)}× 3★)`),
+      statCard('SPENDEN', donationValue, `1.000er-Meilensteine: <b>${formatInt(player.donation_milestones)}</b>${prog.has_snapshots ? `<br>Exakt (Karriere-Delta): <b>${formatInt(prog.donations_career)}</b>` : ''}`),
+      statCard('TRACKER-PUNKTE', formatPoints(player.points_total), `Pluspunkte: <b>+${formatInt(player.points_positive)}</b> · Abzüge: <b>${formatInt(player.points_negative)}</b>`, Number(player.points_total) >= 0),
+      statCard('UPGRADES & FORTSCHRITT', upgradeValue, upgradeMeta),
+      statCard('CLANSTADT & FARMING', farmValue, farmMeta),
+    ].join('');
+    const cats = Object.entries(player.points_by_category || {});
+    catList.innerHTML = cats.length
+      ? cats.map(([cat, val]) => `<div class="stat-cat-chip"><span>${escapeHtml(cat)}</span><strong class="${val < 0 ? 'negative' : ''}">${formatPoints(val)}</strong></div>`).join('')
+      : '<p class="empty-state">Keine Punktebuchungen in diesem Zeitraum.</p>';
+  } else {
+    subtitle.textContent = `Gesamter Clan (${formatInt(clan.active_members)} aktive Mitglieder) · Zeitraum: ${data.period_label}`;
+    const wars = clan.wars;
+    const cwl = clan.cwl;
+    const raids = clan.raids;
+    const cg = clan.clan_games;
+    const pts = clan.points;
+    const prog = clan.progress || {};
+    const clanDonations = prog.donations_career > 0
+      ? formatInt(prog.donations_career)
+      : (clan.donations.donated_min > 0 ? `≥ ${formatInt(clan.donations.donated_min)}` : '0');
+    const upgradesValue = prog.has_player_snapshots ? `+${formatInt(prog.total_upgrades)}` : 'Ab nächstem Sync';
+    const upgradesMeta = prog.has_player_snapshots
+      ? `Helden: <b>+${formatInt(prog.hero_upgrades)}</b> · Truppen: <b>+${formatInt(prog.troop_upgrades)}</b> · Zauber/Ausr.: <b>+${formatInt(prog.spell_upgrades + prog.equipment_upgrades)}</b><br>RH: <b>+${formatInt(prog.th_upgrades)}</b> · EXP gesamt: <b>+${formatInt(prog.exp_gained)}</b>`
+      : 'Snapshot-Historie startet automatisch beim nächsten Sync.';
+    const clanMetaValue = prog.has_clan_snapshots ? `Level ${formatInt(prog.clan_level)}` : 'Ab nächstem Sync';
+    const clanMetaSub = prog.has_clan_snapshots
+      ? `Level-Zuwachs: <b>+${formatInt(prog.clan_level_delta)}</b> · Kriegssiege: <b>+${formatInt(prog.war_wins_delta)}</b><br>Clan-Punkte: <b>${formatPoints(prog.clan_points_delta)}</b> · Clanstadt: <b>${formatPoints(prog.clan_capital_points_delta)}</b>`
+      : 'Wird automatisch beim nächsten Sync erfasst.';
+    const farmClanValue = prog.has_player_snapshots ? formatInt(prog.capital_contrib) : '—';
+    const farmClanMeta = prog.has_player_snapshots
+      ? `Clanstadt-Beiträge · Gold: <b>${formatInt(prog.gold_grabbed)}</b><br>Elixier: <b>${formatInt(prog.elixir_grabbed)}</b> · Dunkel: <b>${formatInt(prog.dark_elixir_grabbed)}</b>`
+      : 'Wird ab dem ersten Snapshot berechnet.';
+    kpiGrid.innerHTML = [
+      statCard('CLANKRIEGE (CK)', `${formatInt(wars.clan_stars)} ★`, `Kriege: <b>${formatInt(wars.count)}</b> (S: <b>${wars.wins}</b> / N: <b>${wars.losses}</b> / U: <b>${wars.draws}</b>)<br>Angriffe: <b>${formatInt(wars.attacks_used)}/${formatInt(wars.attacks_possible)}</b> · 3★: <b>${formatInt(wars.three_stars)}</b> · Ø <b>${wars.avg_destruction}%</b>`, true),
+      statCard('CWL', `${formatInt(cwl.clan_stars)} ★`, `Runden: <b>${formatInt(cwl.count)}</b> (S: <b>${cwl.wins}</b> / N: <b>${cwl.losses}</b> / U: <b>${cwl.draws}</b>)<br>Angriffe: <b>${formatInt(cwl.attacks_used)}/${formatInt(cwl.attacks_possible)}</b> · 3★: <b>${formatInt(cwl.three_stars)}</b> · Ø <b>${cwl.avg_destruction}%</b>`),
+      statCard('ÜBERFALL-WOCHENENDEN', formatInt(raids.total_loot), `Wochenenden: <b>${formatInt(raids.weekends)}</b> · Ø Beute: <b>${formatInt(raids.avg_loot_per_weekend)}</b><br>Angriffe: <b>${formatInt(raids.total_attacks)}</b> · Distrikte: <b>${formatInt(raids.districts_destroyed)}</b>`),
+      statCard('CLANSPIELE', formatInt(cg.total_score), `Saisons: <b>${formatInt(cg.seasons)}</b> · Teilnahmen: <b>${formatInt(cg.participants)}</b><br>Ø Punkte pro Teilnahme: <b>${formatInt(cg.avg_score)}</b>`),
+      statCard('SPENDEN', clanDonations, `1.000er-Meilensteine: <b>${formatInt(clan.donations.milestones)}</b>${prog.has_player_snapshots ? `<br>Exakt (Karriere-Delta): <b>${formatInt(prog.donations_career)}</b>` : ''}`),
+      statCard('TRACKER-PUNKTE', formatPoints(pts.net_points), `Plus: <b>+${formatInt(pts.positive_points)}</b> · Abzüge: <b>${formatInt(pts.negative_points)}</b><br>Buchungen: <b>${formatInt(pts.entries_count)}</b>`, Number(pts.net_points) >= 0),
+      statCard('UPGRADES (CLAN)', upgradesValue, upgradesMeta),
+      statCard('CLAN-FORTSCHRITT', clanMetaValue, clanMetaSub),
+      statCard('CLANSTADT & FARMING', farmClanValue, farmClanMeta),
+    ].join('');
+    const cats = Object.entries(pts.by_category || {});
+    catList.innerHTML = cats.length
+      ? cats.map(([cat, val]) => `<div class="stat-cat-chip"><span>${escapeHtml(cat)}</span><strong class="${val < 0 ? 'negative' : ''}">${formatPoints(val)}</strong></div>`).join('')
+      : '<p class="empty-state">Keine Punktebuchungen in diesem Zeitraum.</p>';
+  }
+
+  renderStatsTable();
+}
+
+async function loadStats() {
+  const period = $('stats-period').value || 'all_time';
+  const playerTag = $('stats-player').value || '__CLAN__';
+  const customBox = $('stats-custom-dates');
+  customBox.hidden = period !== 'custom';
+  const params = new URLSearchParams({ period });
+  if (playerTag && playerTag !== '__CLAN__') {
+    params.set('player_tag', playerTag);
+  }
+  if (period === 'custom') {
+    const startDate = $('stats-start-date').value;
+    const endDate = $('stats-end-date').value;
+    if (startDate) params.set('start_date', startDate);
+    if (endDate) params.set('end_date', endDate);
+  }
+  showMessage($('stats-message'), '');
+  try {
+    const data = await api(`/api/admin/stats?${params.toString()}`);
+    renderStats(data);
+  } catch (error) {
+    showMessage($('stats-message'), error.message, true);
+  }
+}
+
 async function openAdmin() {
   $('login-card').hidden = true;
   $('admin-app').hidden = false;
   await Promise.all([loadMembers(), loadManualHistory(), loadPointsHistory()]);
+  await loadStats();
 }
 
 $('login-form').addEventListener('submit', async (event) => {
@@ -189,6 +356,18 @@ $('logout').addEventListener('click', () => { authorization = ''; window.locatio
 $('reload-manual-history').addEventListener('click', loadManualHistory);
 $('reload-member-status').addEventListener('click', loadMembers);
 $('reload-points-history').addEventListener('click', loadPointsHistory);
+$('reload-stats').addEventListener('click', loadStats);
+$('stats-period').addEventListener('change', loadStats);
+$('stats-player').addEventListener('change', loadStats);
+$('stats-start-date').addEventListener('change', loadStats);
+$('stats-end-date').addEventListener('change', loadStats);
+$('stats-sort').addEventListener('change', renderStatsTable);
+$('stats-table-body').addEventListener('click', (event) => {
+  const row = event.target.closest('tr[data-player-tag]');
+  if (!row) return;
+  $('stats-player').value = row.dataset.playerTag;
+  loadStats();
+});
 $('member-management-select').addEventListener('change', fillMemberStatus);
 $('clear-absence').addEventListener('click', async () => {
   const playerTag = $('member-management-select').value;
@@ -257,7 +436,7 @@ $('adjustment-form').addEventListener('submit', async (event) => {
     }
     formElement.reset();
     formElement.elements.player_tag.value = selectedTag;
-    await Promise.all([loadManualHistory(), loadPointsHistory()]);
+    await Promise.all([loadManualHistory(), loadPointsHistory(), loadStats()]);
   } catch (error) {
     showMessage($('adjustment-message'), error.message, true);
   } finally {
@@ -296,7 +475,7 @@ $('sync-now').addEventListener('click', async () => {
   try {
     const result = await api('/api/admin/sync', { method: 'POST' });
     resultPanel.textContent = JSON.stringify(result, null, 2);
-    await Promise.all([loadMembers(), loadManualHistory(), loadPointsHistory()]);
+    await Promise.all([loadMembers(), loadManualHistory(), loadPointsHistory(), loadStats()]);
   } catch (error) {
     resultPanel.textContent = error.message;
   } finally {

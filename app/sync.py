@@ -68,6 +68,16 @@ async def sync_clan_name():
     name = (clan.get("name") or "").strip()
     if name:
         database.set_state("clan_name", name)
+    clan_metrics = {
+        "clanLevel": int(clan.get("clanLevel", 0) or 0),
+        "clanPoints": int(clan.get("clanPoints", 0) or 0),
+        "clanBuilderBasePoints": int(clan.get("clanBuilderBasePoints", 0) or 0),
+        "clanCapitalPoints": int(clan.get("clanCapitalPoints", 0) or 0),
+        "warWins": int(clan.get("warWins", 0) or 0),
+        "warWinStreak": int(clan.get("warWinStreak", 0) or 0),
+        "members": int(clan.get("members", 0) or 0),
+    }
+    database.save_clan_snapshot(now.date().isoformat(), clan_metrics)
 
 
 def book_war(event_key, members, category="Krieg", attacks_per_member=2, start_time=None, end_time=None):
@@ -423,6 +433,43 @@ def extract_player_snapshot(player: dict) -> dict:
     return metrics
 
 
+def extract_player_history_metrics(player: dict) -> dict:
+    """Extract compact, cumulative player progress metrics for historical snapshots."""
+    metrics = {
+        "th": int(player.get("townHallLevel", 0) or 0),
+        "thWeapon": int(player.get("townHallWeaponLevel", 0) or 0),
+        "bh": int(player.get("builderHallLevel", 0) or 0),
+        "exp": int(player.get("expLevel", 0) or 0),
+        "trophies": int(player.get("trophies", 0) or 0),
+        "builderTrophies": int(player.get("builderBaseTrophies", 0) or 0),
+        "attackWins": int(player.get("attackWins", 0) or 0),
+        "defenseWins": int(player.get("defenseWins", 0) or 0),
+        "capitalContributions": int(player.get("clanCapitalContributions", 0) or 0),
+        "heroLevels": sum(int(item.get("level", 0) or 0) for item in player.get("heroes", [])),
+        "troopLevels": sum(int(item.get("level", 0) or 0) for item in player.get("troops", [])),
+        "spellLevels": sum(int(item.get("level", 0) or 0) for item in player.get("spells", [])),
+        "equipmentLevels": sum(int(item.get("level", 0) or 0) for item in player.get("heroEquipment", [])),
+    }
+    achievement_keys = {
+        "gold grab": "goldGrab",
+        "elixir escapade": "elixirEscapade",
+        "heroic heist": "heroicHeist",
+        "friend in need": "friendInNeed",
+        "sharing is caring": "sharingIsCaring",
+        "most valuable clanmate": "mostValuableClanmate",
+        "war hero": "warHero",
+        "cwl war hero": "cwlWarHero",
+        "games champion": "gamesChampion",
+        "treasurer": "treasurer",
+    }
+    for ach in player.get("achievements", []):
+        name = (ach.get("name") or "").strip().lower()
+        key = achievement_keys.get(name)
+        if key:
+            metrics[key] = int(ach.get("value", 0) or 0)
+    return metrics
+
+
 def has_snapshot_progress(old_snap: dict, new_snap: dict) -> bool:
     for key, new_val in new_snap.items():
         old_val = old_snap.get(key)
@@ -468,6 +515,7 @@ async def sync_inactivity():
         if should_check_profile:
             try:
                 profile = await coc_api.get_player(tag)
+                database.save_player_snapshot(tag, today_iso, extract_player_history_metrics(profile))
                 new_snap = extract_player_snapshot(profile)
                 old_snap_raw = m["activity_snapshot"]
                 progress_detected = False

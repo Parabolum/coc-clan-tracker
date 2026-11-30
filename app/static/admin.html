@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0b100f">
   <title>Clan Tracker · Administration</title>
   <link rel="icon" type="image/png" href="logo.png">
-  <link rel="stylesheet" href="admin.css?v=6">
+  <link rel="stylesheet" href="admin.css?v=7">
 </head>
 <body>
   <header class="admin-topbar">
@@ -34,6 +34,7 @@
       <nav class="admin-tabs" aria-label="Admin-Bereiche">
         <button class="admin-tab active" type="button" data-panel="points-panel">Punkte buchen</button>
         <button class="admin-tab" type="button" data-panel="members-panel">Mitglieder</button>
+        <button class="admin-tab" type="button" data-panel="stats-panel">Statistiken</button>
         <button class="admin-tab" type="button" data-panel="sync-panel">Synchronisierung</button>
       </nav>
 
@@ -72,6 +73,90 @@
         </article>
       </section>
 
+      <section class="admin-panel" id="stats-panel" hidden>
+        <article class="admin-card">
+          <div class="card-heading">
+            <div>
+              <p class="overline">AUSWERTUNG</p>
+              <h2>Clan- &amp; Spieler-Statistiken</h2>
+              <p class="muted" id="stats-subtitle">Auswertung über Kriege, CWL, Überfall-Wochenenden, Clanspiele, Spenden und Tracker-Punkte.</p>
+            </div>
+            <button id="reload-stats" class="quiet-button" type="button">Neu laden</button>
+          </div>
+          <div class="stats-filters">
+            <label>Zeitraum
+              <select id="stats-period">
+                <option value="all_time">Allzeit</option>
+                <option value="this_week">Diese Woche</option>
+                <option value="last_7_days">Letzte 7 Tage</option>
+                <option value="this_month">Dieser Monat</option>
+                <option value="last_30_days">Letzte 30 Tage</option>
+                <option value="ytd">Seit Anfang des Jahres</option>
+                <option value="last_365_days">Letzte 12 Monate</option>
+                <option value="custom">Benutzerdefiniert</option>
+              </select>
+            </label>
+            <label>Ansicht / Mitglied
+              <select id="stats-player">
+                <option value="__CLAN__">Gesamter Clan</option>
+              </select>
+            </label>
+            <div id="stats-custom-dates" class="stats-custom-dates" hidden>
+              <label>Von<input id="stats-start-date" type="date"></label>
+              <label>Bis<input id="stats-end-date" type="date"></label>
+            </div>
+          </div>
+          <p id="stats-message" class="message" role="status"></p>
+        </article>
+
+        <div id="stats-kpi-grid" class="stats-kpi-grid"></div>
+
+        <article class="admin-card recent-card" id="stats-categories-card">
+          <div class="card-heading">
+            <div><p class="overline">PUNKTEVERTEILUNG</p><h2>Tracker-Punkte nach Kategorie</h2></div>
+          </div>
+          <div id="stats-categories-list" class="stats-categories-list"></div>
+        </article>
+
+        <article class="admin-card recent-card" id="stats-table-card">
+          <div class="card-heading">
+            <div><p class="overline">MITGLIEDER-VERGLEICH</p><h2>Leistungsübersicht im Zeitraum</h2></div>
+            <label class="stats-sort-label">Sortieren nach
+              <select id="stats-sort">
+                <option value="total_stars">Sterne gesamt</option>
+                <option value="war_stars">CK-Sterne</option>
+                <option value="cwl_stars">CWL-Sterne</option>
+                <option value="raid_loot">ÜW-Beute</option>
+                <option value="clan_games_score">Clanspiele</option>
+                <option value="donated_min">Spenden (ab)</option>
+                <option value="total_upgrades">Upgrades</option>
+                <option value="points_total">Tracker-Punkte</option>
+              </select>
+            </label>
+          </div>
+          <div class="stats-table-wrap">
+            <table class="stats-table">
+              <thead>
+                <tr>
+                  <th>Mitglied</th>
+                  <th>CK-Sterne</th>
+                  <th>CWL-Sterne</th>
+                  <th>ÜW-Beute</th>
+                  <th>ÜW-Angriffe</th>
+                  <th>Clanspiele</th>
+                  <th>Upgrades</th>
+                  <th>Spenden ≥</th>
+                  <th>Punkte</th>
+                </tr>
+              </thead>
+              <tbody id="stats-table-body">
+                <tr><td colspan="9" class="muted">Statistiken werden geladen …</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </article>
+      </section>
+
       <section class="admin-panel" id="sync-panel" hidden>
         <article class="admin-card sync-card">
           <div><p class="overline">DATENIMPORT</p><h2>Clash of Clans synchronisieren</h2><p class="muted">Startet einen sofortigen Abruf von Mitgliedern, Kriegen, CWL und Raid-Saisons.</p></div>
@@ -87,6 +172,6 @@
       <p class="admin-footer">Admin-Aktionen werden dauerhaft im Punkteverlauf gespeichert.</p>
     </section>
   </main>
-  <script src="admin.js?v=16"></script>
+  <script src="admin.js?v=18"></script>
 </body>
 </html>
