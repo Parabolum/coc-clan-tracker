@@ -235,14 +235,18 @@ def _find_own_clan(war_payload: dict, own_clan_tag: str, known_tags: set[str]) -
             return clan, opponent
         if opponent and clean_tag(opponent.get("tag")) == own_clan_tag:
             return opponent, clan
+        # CWL league groups include wars between other clans; ignore those completely.
+        return None, None
     if clan and not opponent:
         return clan, None
     # Fallback when CLAN_TAG is not configured in local dev: match known member tags.
     clan_hits = sum(1 for m in (clan or {}).get("members", []) if m.get("tag") in known_tags)
     opp_hits = sum(1 for m in (opponent or {}).get("members", []) if m.get("tag") in known_tags)
-    if opp_hits > clan_hits:
+    if opp_hits > clan_hits and opp_hits > 0:
         return opponent, clan
-    return clan, opponent
+    if clan_hits > 0:
+        return clan, opponent
+    return None, None
 
 
 def _process_war_event(
@@ -497,7 +501,14 @@ def build_stats(
                 "gold_grabbed", "elixir_grabbed", "dark_elixir_grabbed",
             ):
                 clan_progress_totals[k] += prog[k]
-        player_list.append(p)
+        has_period_activity = any((
+            p["war_participations"], p["cwl_rounds"], p["raid_weekends"],
+            p["clan_games_participations"], p["donation_milestones"],
+            p["points_total"], p["points_positive"], p["points_negative"],
+            p["total_upgrades"], p["donations_career"],
+        ))
+        if p["is_current_clan"] == 1 or has_period_activity:
+            player_list.append(p)
 
     clan_pair = _select_snapshot_pair(clan_snaps, start_day, end_day)
     if clan_pair:

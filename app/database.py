@@ -134,8 +134,16 @@ def upsert_member(tag, name, role=None, town_hall_level=None, is_current_clan=Fa
         initial_active = joined_at or (now_iso if previous is None else None)
         db.execute("""INSERT INTO members(player_tag,name,role,town_hall_level,last_seen,is_current_clan,joined_clan_at,last_active_at)
             VALUES(?,?,?,?,CURRENT_TIMESTAMP,?,?,?) ON CONFLICT(player_tag) DO UPDATE SET
-            name=excluded.name, role=COALESCE(excluded.role,members.role),
-            town_hall_level=COALESCE(excluded.town_hall_level,members.town_hall_level),
+            name=CASE
+                WHEN excluded.is_current_clan=1 THEN excluded.name
+                WHEN members.name='' OR members.name=members.player_tag THEN excluded.name
+                ELSE members.name
+            END,
+            role=COALESCE(excluded.role,members.role),
+            town_hall_level=CASE
+                WHEN excluded.is_current_clan=1 THEN COALESCE(excluded.town_hall_level,members.town_hall_level)
+                ELSE COALESCE(members.town_hall_level,excluded.town_hall_level)
+            END,
             is_current_clan=CASE WHEN excluded.is_current_clan=1 THEN 1 ELSE members.is_current_clan END,
             joined_clan_at=COALESCE(excluded.joined_clan_at,members.joined_clan_at),
             last_seen=CURRENT_TIMESTAMP,
