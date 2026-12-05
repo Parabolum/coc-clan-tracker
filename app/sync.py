@@ -6,7 +6,7 @@ import os
 from datetime import datetime, timedelta, timezone
 
 from . import coc_api, database
-from .scoring import points_for_war, points_for_raid, SCORING_RULES
+from .scoring import points_for_war, points_for_raid, points_for_clan_games, SCORING_RULES
 
 log = logging.getLogger(__name__)
 
@@ -351,7 +351,6 @@ async def sync_clan_games():
     attempt_key = f"clan_games:attempt:{completed_season}"
     if database.get_state(attempt_key) == attempt_day:
         return {"season": season, "baselines_saved": baselines_saved, "baseline_failures": baseline_failures, "finalized": False}
-    database.set_state(attempt_key, attempt_day)
 
     results = []
     final_failures = 0
@@ -394,6 +393,7 @@ async def sync_clan_games():
         )
 
     # Try again tomorrow if the API missed any active player's final profile.
+    database.set_state(attempt_key, attempt_day)
     if final_failures == 0 or now.day >= 7:
         database.set_state(f"clan_games:finalized:{completed_season}", "1")
     return {
