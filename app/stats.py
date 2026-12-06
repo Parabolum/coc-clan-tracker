@@ -11,7 +11,7 @@ try:
     BERLIN = ZoneInfo("Europe/Berlin")
 except ZoneInfoNotFoundError:
     BERLIN = timezone(timedelta(hours=1))
-CLAN_GAMES_RE = re.compile(r"Automatisch erfasst:\s*(\d+)\s*Punkte")
+CLAN_GAMES_RE = re.compile(r"(?:Automatisch erfasst:\s*)?(\d+)\s*Punkte")
 
 PERIOD_LABELS = {
     "this_week": "Diese Woche",
@@ -428,7 +428,7 @@ def build_stats(
             points_summary["negative_points"] += pts
         points_summary["by_category"][cat] = points_summary["by_category"].get(cat, 0) + pts
 
-        if cat == "Clan-Spiele":
+        if cat == "Clan-Spiele" and ekey.startswith("clangames:"):
             match = CLAN_GAMES_RE.search(desc)
             if match:
                 score = int(match.group(1))

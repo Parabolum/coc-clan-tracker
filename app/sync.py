@@ -388,7 +388,7 @@ async def sync_clan_games():
             tag,
             f"clangames:{completed_season}:{tag}",
             "Clan-Spiele",
-            f"Automatisch erfasst: {earned} Punkte",
+            f"{earned} Punkte",
             points,
         )
 

@@ -1,8 +1,8 @@
 const $ = (id) => document.getElementById(id);
 const viewInfo = {
-  overview: { title: 'Clan-Übersicht', subtitle: 'Punktestände und letzte Buchungen.', breadcrumb: 'Übersicht' },
-  members: { title: 'Mitglieder', subtitle: 'Punkte nach Kategorie und Gesamtstand.', breadcrumb: 'Mitglieder' },
-  rules: { title: 'Punktevergaberegeln', subtitle: 'So setzen sich die Punkte zusammen.', breadcrumb: 'Regeln' },
+  overview: { title: 'Clan-Übersicht', subtitle: '', breadcrumb: 'Übersicht' },
+  members: { title: 'Mitglieder', subtitle: '', breadcrumb: 'Mitglieder' },
+  rules: { title: 'Punktevergaberegeln', subtitle: '', breadcrumb: 'Regeln' },
   history: { title: 'Punkteverlauf', subtitle: 'Buchungen nach Datum und Kategorie.', breadcrumb: 'Punkteverlauf' }
 };
 
@@ -90,12 +90,20 @@ function formatDate(value) {
   return Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString('de-DE', { day: '2-digit', month: 'short', year: 'numeric' });
 }
 
+function formatDescription(entry) {
+  const description = String(entry?.description || '');
+  if (entry?.category === 'Clan-Spiele') {
+    return description.replace(/^Automatisch erfasst:\s*/, '');
+  }
+  return description;
+}
+
 function historyRow(entry) {
   const icon = iconFor(entry.category);
   const points = Number(entry.points || 0);
   return `<div class="history-row">
     <span class="activity-icon ${icon.style}">${icon.icon}</span>
-    <span class="history-copy"><b>${escapeHtml(entry.name)} <span>·</span> ${escapeHtml(entry.description)}</b><small>${escapeHtml(displayCategory(entry.category))} <span>·</span> ${formatDate(entry.created_at)}</small></span>
+    <span class="history-copy"><b>${escapeHtml(entry.name)} <span>·</span> ${escapeHtml(formatDescription(entry))}</b><small>${escapeHtml(displayCategory(entry.category))} <span>·</span> ${formatDate(entry.created_at)}</small></span>
     <strong class="gain ${points < 0 ? 'loss' : ''}">${points > 0 ? '+' : ''}${points}</strong>
   </div>`;
 }
@@ -118,7 +126,7 @@ function renderHistory() {
   $('activity-preview').innerHTML = allHistory.slice(0, 5).map((entry) => {
     const icon = iconFor(entry.category);
     const points = Number(entry.points || 0);
-    return `<div class="activity-item"><span class="activity-icon ${icon.style}">${icon.icon}</span><span class="activity-copy"><b>${escapeHtml(entry.name)} · ${escapeHtml(entry.description)}</b><small>${escapeHtml(displayCategory(entry.category))} · ${formatDate(entry.created_at)}</small></span><strong class="gain ${points < 0 ? 'loss' : ''}">${points > 0 ? '+' : ''}${points}</strong></div>`;
+    return `<div class="activity-item"><span class="activity-icon ${icon.style}">${icon.icon}</span><span class="activity-copy"><b>${escapeHtml(entry.name)} · ${escapeHtml(formatDescription(entry))}</b><small>${escapeHtml(displayCategory(entry.category))} · ${formatDate(entry.created_at)}</small></span><strong class="gain ${points < 0 ? 'loss' : ''}">${points > 0 ? '+' : ''}${points}</strong></div>`;
   }).join('') || '<div class="empty">Noch keine Punktebuchungen vorhanden.</div>';
 }
 
@@ -169,6 +177,7 @@ function showView(name, updateHash = true) {
   });
   $('page-title').textContent = viewInfo[selected].title;
   $('page-subtitle').textContent = viewInfo[selected].subtitle;
+  $('page-subtitle').hidden = !viewInfo[selected].subtitle;
   $('breadcrumb-title').textContent = viewInfo[selected].breadcrumb;
   if (updateHash && location.hash !== `#${selected}`) history.pushState(null, '', `#${selected}`);
 }

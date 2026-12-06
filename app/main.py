@@ -203,7 +203,7 @@ def admin_stats(
 
 @app.get("/api/admin/history")
 def admin_history(limit: int = Query(default=250, ge=1, le=1000), kind: Literal["manual", "activity"] | None = None, _admin: str = Depends(require_admin)):
-    manual_condition = "(p.event_key LIKE 'manual:%' OR (p.category='Clan-Spiele' AND p.description NOT LIKE 'Automatisch erfasst:%'))"
+    manual_condition = "(p.event_key LIKE 'manual:%' OR (p.category='Clan-Spiele' AND p.event_key NOT LIKE 'clangames:%' AND p.description NOT LIKE 'Automatisch erfasst:%'))"
     where = ""
     if kind == "manual":
         where = f"WHERE {manual_condition}"

@@ -153,6 +153,14 @@ function parseDisplayDate(value) {
   return `${year}-${month}-${day}`;
 }
 
+function formatDescription(entry) {
+  const description = String(entry?.description || '');
+  if (entry?.category === 'Clan-Spiele') {
+    return description.replace(/^Automatisch erfasst:\s*/, '');
+  }
+  return description;
+}
+
 async function loadHistory(kind, containerId) {
   const result = await api(`/api/admin/history?limit=1000&kind=${kind}`);
   const entries = result.items || [];
@@ -160,7 +168,7 @@ async function loadHistory(kind, containerId) {
     const points = Number(entry.points || 0);
     const deletable = entry.event_key.startsWith('manual:') || entry.event_key.startsWith('clangames:');
     const deleteButton = deletable ? `<button class="history-delete" type="button" data-entry-id="${Number(entry.id)}" aria-label="Buchung von ${escapeHtml(entry.name)} löschen">Löschen</button>` : '<span class="history-locked" title="Automatische Buchungen können nicht gelöscht werden">Automatisch</span>';
-    return `<div class="history-row"><b>${escapeHtml(entry.name)}</b><span>${escapeHtml(entry.category)} · ${escapeHtml(entry.description)}</span><strong class="history-points ${points < 0 ? 'negative' : ''}">${points > 0 ? '+' : ''}${points}</strong><small>${new Date(`${entry.created_at}Z`).toLocaleString('de-DE')}</small>${deleteButton}</div>`;
+    return `<div class="history-row"><b>${escapeHtml(entry.name)}</b><span>${escapeHtml(entry.category)} · ${escapeHtml(formatDescription(entry))}</span><strong class="history-points ${points < 0 ? 'negative' : ''}">${points > 0 ? '+' : ''}${points}</strong><small>${new Date(`${entry.created_at}Z`).toLocaleString('de-DE')}</small>${deleteButton}</div>`;
   }).join('') || '<p class="empty-state">Noch keine Buchungen.</p>';
 }
 
@@ -170,7 +178,7 @@ async function loadPointsHistory() {
   const result = await api('/api/history?limit=1000');
   $('points-history').innerHTML = (result.items || []).map((entry) => {
     const points = Number(entry.points || 0);
-    return `<div class="history-row"><b>${escapeHtml(entry.name)}</b><span>${escapeHtml(entry.category)} · ${escapeHtml(entry.description)}</span><strong class="history-points ${points < 0 ? 'negative' : ''}">${points > 0 ? '+' : ''}${points}</strong><small>${new Date(`${entry.created_at}Z`).toLocaleString('de-DE')}</small></div>`;
+    return `<div class="history-row"><b>${escapeHtml(entry.name)}</b><span>${escapeHtml(entry.category)} · ${escapeHtml(formatDescription(entry))}</span><strong class="history-points ${points < 0 ? 'negative' : ''}">${points > 0 ? '+' : ''}${points}</strong><small>${new Date(`${entry.created_at}Z`).toLocaleString('de-DE')}</small></div>`;
   }).join('') || '<p class="empty-state">Noch keine Buchungen.</p>';
 }
 
@@ -226,12 +234,10 @@ function renderStats(data) {
   latestStatsData = data;
   const kpiGrid = $('stats-kpi-grid');
   const catList = $('stats-categories-list');
-  const subtitle = $('stats-subtitle');
   const player = data.selected_player;
   const clan = data.clan;
 
   if (player) {
-    subtitle.textContent = `${player.name} (${player.player_tag}) · Zeitraum: ${data.period_label}`;
     const totalStars = Number(player.war_stars || 0) + Number(player.cwl_stars || 0);
     const totalThree = Number(player.war_three_stars || 0) + Number(player.cwl_three_stars || 0);
     const prog = player.progress || {};
@@ -261,7 +267,6 @@ function renderStats(data) {
       ? cats.map(([cat, val]) => `<div class="stat-cat-chip"><span>${escapeHtml(cat)}</span><strong class="${val < 0 ? 'negative' : ''}">${formatPoints(val)}</strong></div>`).join('')
       : '<p class="empty-state">Keine Punktebuchungen in diesem Zeitraum.</p>';
   } else {
-    subtitle.textContent = `Gesamter Clan (${formatInt(clan.active_members)} aktive Mitglieder) · Zeitraum: ${data.period_label}`;
     const wars = clan.wars;
     const cwl = clan.cwl;
     const raids = clan.raids;

@@ -29,7 +29,7 @@
     </section>
 
     <section id="admin-app" hidden>
-      <div class="page-heading"><div><p class="overline">CLAN TRACKER</p><h1>Administration</h1><p class="muted">Punkte buchen, Mitglieder verwalten und Daten synchronisieren.</p></div><button id="logout" class="quiet-button" type="button">Abmelden</button></div>
+      <div class="page-heading"><div><p class="overline">CLAN TRACKER</p><h1>Administration</h1></div><button id="logout" class="quiet-button" type="button">Abmelden</button></div>
 
       <nav class="admin-tabs" aria-label="Admin-Bereiche">
         <button class="admin-tab active" type="button" data-panel="points-panel">Punkte buchen</button>
@@ -43,7 +43,7 @@
           <div class="card-heading"><div><p class="overline">MANUELLE BUCHUNG</p><h2>Punkte hinzufügen oder abziehen</h2></div></div>
           <form id="adjustment-form" class="form-grid">
             <label class="wide">Mitglied<select name="player_tag" class="member-select" required><option value="">Mitglieder werden geladen …</option></select></label>
-            <label>Kategorie<select name="category" required><option value="Krieg">CK</option><option value="CWL">CWL</option><option value="Überfall-Wochenende">Überfall-WE</option><option value="Spenden">Spende</option><option value="Clan-Spiele">Clan-Spiele</option><option value="Bonus">Bonus</option></select></label>
+            <label>Kategorie<select name="category" required><option value="Krieg">CK</option><option value="CWL">CWL</option><option value="Überfall-Wochenende">Überfall-WE</option><option value="Spenden">Spende</option><option value="Clan-Spiele">Clan-Spiele</option><option value="Bonus" selected>Bonus</option></select></label>
             <label>Punkte <span class="label-note">(Minus zum Abziehen)</span><input name="points" type="number" min="-1000" max="1000" step="1" placeholder="z. B. 5 oder -3" required></label>
             <label class="wide">Beschreibung<input name="description" maxlength="200" placeholder="z. B. Ausgleich für verpassten Angriff" required></label>
             <div class="wide form-actions"><button class="primary-button" type="submit">Buchung speichern</button><p class="message" id="adjustment-message" role="status"></p></div>
@@ -51,7 +51,6 @@
         </article>
         <article class="admin-card recent-card">
           <div class="card-heading"><div><p class="overline">MANUELLES PROTOKOLL</p><h2>Manuelle Buchungen</h2></div><button id="reload-manual-history" class="quiet-button" type="button">Neu laden</button></div>
-          <p class="muted history-help">Hier erscheinen nur manuell erfasste Punktebuchungen.</p>
           <p id="manual-action-message" class="message" role="status"></p>
           <div id="manual-history" class="admin-history"><p class="muted">Einträge werden geladen …</p></div>
         </article>
@@ -68,7 +67,6 @@
         </article>
         <article class="admin-card recent-card">
           <div class="card-heading"><div><p class="overline">MITGLIEDERSTATUS</p><h2>Aktuelle Aktivität und Abmeldungen</h2></div><button id="reload-member-status" class="quiet-button" type="button">Neu laden</button></div>
-          <p class="muted history-help">Aktive Mitglieder mit ihrem aktuellen Abmeldestatus.</p>
           <div class="member-status-table"><div class="member-status-header"><b>Mitglied</b><b>Status</b><b>Inaktiv seit</b></div><div id="member-status-list" class="admin-history"><p class="muted">Mitglieder werden geladen …</p></div></div>
         </article>
       </section>
@@ -79,7 +77,6 @@
             <div>
               <p class="overline">AUSWERTUNG</p>
               <h2>Clan- &amp; Spieler-Statistiken</h2>
-              <p class="muted" id="stats-subtitle">Auswertung über Kriege, CWL, Überfall-Wochenenden, Clanspiele, Spenden und Tracker-Punkte.</p>
             </div>
             <button id="reload-stats" class="quiet-button" type="button">Neu laden</button>
           </div>
