@@ -180,6 +180,11 @@ function showView(name, updateHash = true) {
   $('page-subtitle').hidden = !viewInfo[selected].subtitle;
   $('breadcrumb-title').textContent = viewInfo[selected].breadcrumb;
   if (updateHash && location.hash !== `#${selected}`) history.pushState(null, '', `#${selected}`);
+  try {
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+  } catch {
+    window.scrollTo(0, 0);
+  }
 }
 
 async function loadDashboard() {
